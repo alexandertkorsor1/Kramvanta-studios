@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\BookingScheduleController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\InquiryController;
 use App\Http\Controllers\Api\PhotoController;
@@ -51,6 +52,17 @@ Route::middleware([
     Route::get('/admin/bookings/{booking}', [BookingController::class, 'show']);
     Route::patch('/admin/bookings/{booking}', [BookingController::class, 'update']);
     Route::delete('/admin/bookings/{booking}', [BookingController::class, 'destroy']);
+
+    // Booking schedule management
+    Route::get('/admin/booking-schedule/settings', [BookingScheduleController::class, 'settings']);
+    Route::put('/admin/booking-schedule/settings', [BookingScheduleController::class, 'updateSettings']);
+
+    Route::get('/admin/booking-schedule/working-hours', [BookingScheduleController::class, 'workingHours']);
+    Route::put('/admin/booking-schedule/working-hours', [BookingScheduleController::class, 'updateWorkingHours']);
+
+    Route::get('/admin/booking-schedule/blocked-dates', [BookingScheduleController::class, 'blockedDates']);
+    Route::post('/admin/booking-schedule/blocked-dates', [BookingScheduleController::class, 'storeBlockedDate']);
+    Route::delete('/admin/booking-schedule/blocked-dates/{blockedDate}', [BookingScheduleController::class, 'destroyBlockedDate']);
 
     // Photo management
     Route::get('/admin/photos', [PhotoController::class, 'adminIndex']);

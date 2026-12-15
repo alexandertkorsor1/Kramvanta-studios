@@ -68,7 +68,7 @@ class BookingManagementTest extends TestCase
         int $duration = 90
     ): Booking {
         return Booking::create([
-            'reference' => 'KILO-' . strtoupper(bin2hex(random_bytes(4))),
+            'reference' => 'KILO-'.strtoupper(bin2hex(random_bytes(4))),
             'customer_name' => 'Test Customer',
             'email' => 'customer@example.com',
             'phone' => '1234567890',
@@ -130,6 +130,79 @@ class BookingManagementTest extends TestCase
 
         $response->assertUnprocessable()
             ->assertJsonValidationErrors('session_time');
+    }
+
+    public function test_rejecting_a_booking_releases_its_slot(): void
+    {
+        $this->createAdmin();
+
+        $booking = $this->createBooking();
+
+        $this->patchJson(
+            "/api/admin/bookings/{$booking->id}",
+            ['status' => 'rejected']
+        )->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+
+        $this->getJson(
+            '/api/bookings/availability?date=2026-11-23'
+        )->assertOk()
+            ->assertJsonFragment(['10:00']);
+    }
+
+    public function test_admin_can_restore_cancelled_booking_when_slot_is_available(): void
+    {
+        $this->createAdmin();
+
+        $booking = $this->createBooking(
+            '2026-11-23',
+            '10:00:00',
+            'cancelled'
+        );
+
+        $this->patchJson(
+            "/api/admin/bookings/{$booking->id}",
+            ['status' => 'pending']
+        )->assertOk()
+            ->assertJsonPath('data.status', 'pending');
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'status' => 'pending',
+        ]);
+
+        $this->getJson(
+            '/api/bookings/availability?date=2026-11-23'
+        )->assertOk()
+            ->assertJsonMissing(['10:00']);
+    }
+
+    public function test_admin_cannot_restore_cancelled_booking_into_occupied_slot(): void
+    {
+        $this->createAdmin();
+
+        $cancelledBooking = $this->createBooking(
+            '2026-11-23',
+            '10:00:00',
+            'cancelled'
+        );
+
+        $this->createBooking(
+            '2026-11-23',
+            '10:00:00',
+            'pending'
+        );
+
+        $this->patchJson(
+            "/api/admin/bookings/{$cancelledBooking->id}",
+            ['status' => 'pending']
+        )->assertUnprocessable()
+            ->assertJsonValidationErrors('session_time');
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $cancelledBooking->id,
+            'status' => 'cancelled',
+        ]);
     }
 
     public function test_admin_can_confirm_a_booking(): void
